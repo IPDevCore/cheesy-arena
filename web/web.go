@@ -85,14 +85,19 @@ func NewWeb(arena *field.Arena) *Web {
 	return web
 }
 
+// Talos-Shop: the address the web interface binds. Empty means every interface, which is upstream's behaviour. Cheesy
+// Arena has no password until one is set, and anyone who can reach the control page can start or abort a match, so the
+// shop sets this to the shop LAN address.
+var BindAddress = ""
+
 // Starts the webserver and blocks, waiting on requests. Does not return until the application exits.
 func (web *Web) ServeWebInterface(port int) {
 	http.Handle("/static/", http.StripPrefix("/static/", addNoCacheHeader(http.FileServer(http.Dir("static/")))))
 	http.Handle("/", web.newHandler())
-	log.Printf("Serving HTTP requests on port %d", port)
+	log.Printf("Serving HTTP requests on %s:%d", BindAddress, port)
 
 	// Start Server
-	if err := http.ListenAndServe(fmt.Sprintf(":%d", port), nil); err != nil {
+	if err := http.ListenAndServe(fmt.Sprintf("%s:%d", BindAddress, port), nil); err != nil {
 		log.Printf("HTTP server error: %v", err)
 	}
 }

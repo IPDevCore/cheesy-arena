@@ -372,7 +372,12 @@ func (plc *ModbusPlc) ClearCoilOverride(index int) {
 }
 
 func (plc *ModbusPlc) connect() error {
-	address := fmt.Sprintf("%s:%d", plc.address, modbusPort)
+	// Talos-Shop: the configured address may carry its own port ("127.0.0.1:1502"), so a stand-in PLC does not need
+	// the privileged port 502. A bare host keeps upstream's behaviour.
+	address := plc.address
+	if !strings.Contains(address, ":") {
+		address = fmt.Sprintf("%s:%d", address, modbusPort)
+	}
 	handler := modbus.NewTCPClientHandler(address)
 	handler.Timeout = 1 * time.Second
 	handler.SlaveId = 0xFF

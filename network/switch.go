@@ -48,7 +48,8 @@ type Switch struct {
 	Status                 string
 }
 
-const ServerIpAddress = "10.0.100.5" // The DS will try to connect to this address only.
+// The DS will try to connect to this address only. Talos-Shop: a variable so the -server-ip flag can move the listeners.
+var ServerIpAddress = "10.0.100.5"
 
 // DevMode allows driver station listeners to bind to all local IP addresses.
 var DevMode = false
