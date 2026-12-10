@@ -64,10 +64,10 @@ func TestTeamSign_GenerateInMatchRearText(t *testing.T) {
 				[3]game.TowerStatus{game.TowerLevel2, game.TowerLevel3},
 			),
 			expectedRearText: [4]string{
-				"  T07 R027-B035 2:02",
-				"2:02       R027-B035",
-				"  T07 B035-R027 2:02",
-				"2:02       B035-R027",
+				"  T07 R012-B005 2:02",
+				"2:02       R012-B005",
+				"  T07 B005-R012 2:02",
+				"2:02       B005-R012",
 			},
 		},
 		{
@@ -86,10 +86,10 @@ func TestTeamSign_GenerateInMatchRearText(t *testing.T) {
 				[3]game.TowerStatus{game.TowerLevel1},
 			),
 			expectedRearText: [4]string{
-				" R12  30/100 30 1:57",
-				"1:57       R060-B040",
-				" R12  25/100 15 1:57",
-				"1:57       B040-R060",
+				" R12  30/100  0 1:57",
+				"1:57       R030-B025",
+				" R12  25/100  0 1:57",
+				"1:57       B025-R030",
 			},
 		},
 		{
@@ -108,10 +108,10 @@ func TestTeamSign_GenerateInMatchRearText(t *testing.T) {
 				[3]game.TowerStatus{game.TowerLevel1},
 			),
 			expectedRearText: [4]string{
-				"  B09 R035-B055 1:32",
-				"1:32       R035-B055",
-				"  B09 B055-R035 1:32",
-				"1:32       B055-R035",
+				"  B09 R035-B040 1:32",
+				"1:32       R035-B040",
+				"  B09 B040-R035 1:32",
+				"1:32       B040-R035",
 			},
 		},
 		{
@@ -130,10 +130,10 @@ func TestTeamSign_GenerateInMatchRearText(t *testing.T) {
 				[3]game.TowerStatus{},
 			),
 			expectedRearText: [4]string{
-				" B06  75/100 15 1:01",
-				"1:01       R090-B074",
+				" B06  75/100  0 1:01",
+				"1:01       R075-B074",
 				" B06  74/100  0 1:01",
-				"1:01       B074-R090",
+				"1:01       B074-R075",
 			},
 		},
 		{
@@ -152,10 +152,10 @@ func TestTeamSign_GenerateInMatchRearText(t *testing.T) {
 				[3]game.TowerStatus{},
 			),
 			expectedRearText: [4]string{
-				" R04 375/360 30 0:29",
-				"0:29       R405-B120",
+				" R04 375/360  0 0:29",
+				"0:29       R375-B120",
 				" R04 120/360  0 0:29",
-				"0:29       B120-R405",
+				"0:29       B120-R375",
 			},
 		},
 		{
@@ -174,10 +174,10 @@ func TestTeamSign_GenerateInMatchRearText(t *testing.T) {
 				[3]game.TowerStatus{game.TowerLevel2, game.TowerLevel3},
 			),
 			expectedRearText: [4]string{
-				"  E11 R037-B063 0:11",
-				"0:11       R037-B063",
-				"  E11 B063-R037 0:11",
-				"0:11       B063-R037",
+				"  E11 R022-B033 0:11",
+				"0:11       R022-B033",
+				"  E11 B033-R022 0:11",
+				"0:11       B033-R022",
 			},
 		},
 		{

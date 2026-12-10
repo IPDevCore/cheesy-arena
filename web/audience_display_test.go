@@ -93,8 +93,8 @@ func TestAudienceDisplayWebsocket(t *testing.T) {
 	web.arena.SavedMatchResult = &model.MatchResult{
 		RedScore: &game.Score{},
 		BlueScore: &game.Score{
-			AutoTowerStatuses: [3]game.TowerStatus{game.TowerLevel1},
-			Fouls:             []game.Foul{{FoulId: 1, IsMajor: true}},
+			Hub:   game.Hub{ShiftCounts: [game.ShiftCount]int{15}},
+			Fouls: []game.Foul{{FoulId: 1, IsMajor: true}},
 		},
 		RedCards:  map[string]string{},
 		BlueCards: map[string]string{},

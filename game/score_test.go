@@ -5,377 +5,89 @@ package game
 
 import (
 	"github.com/stretchr/testify/assert"
-	"strconv"
 	"testing"
 )
 
-func TestScoreSummary(t *testing.T) {
-	redScore := TestScore1()
-	blueScore := TestScore2()
-
-	redSummary := redScore.Summarize(blueScore)
-	assert.Equal(t, 18, redSummary.AutoFuelPoints)
-	assert.Equal(t, 15, redSummary.AutoTowerPoints)
-	assert.Equal(t, 70, redSummary.TeleopFuelPoints)
-	assert.Equal(t, 30, redSummary.TeleopTowerPoints)
-	assert.Equal(t, 88, redSummary.NumFuel)
-	assert.Equal(t, 0, redSummary.NumFuelPostMatch)
-	assert.Equal(t, 100, redSummary.NumFuelGoal)
-	assert.Equal(t, 133, redSummary.MatchPoints)
-	assert.Equal(t, 30, redSummary.PostMatchPoints)
-	assert.Equal(t, 0, redSummary.FoulPoints)
-	assert.Equal(t, 133, redSummary.Score)
-	assert.Equal(t, false, redSummary.PlayoffDq)
-	assert.Equal(t, false, redSummary.EnergizedBonusRankingPoint)
-	assert.Equal(t, false, redSummary.SuperchargedBonusRankingPoint)
-	assert.Equal(t, false, redSummary.TraversalBonusRankingPoint)
-	assert.Equal(t, 0, redSummary.BonusRankingPoints)
-	assert.Equal(t, 0, redSummary.NumOpponentMajorFouls)
-
-	blueSummary := blueScore.Summarize(redScore)
-	assert.Equal(t, 35, blueSummary.AutoFuelPoints)
-	assert.Equal(t, 30, blueSummary.AutoTowerPoints)
-	assert.Equal(t, 79, blueSummary.TeleopFuelPoints)
-	assert.Equal(t, 60, blueSummary.TeleopTowerPoints)
-	assert.Equal(t, 114, blueSummary.NumFuel)
-	assert.Equal(t, 0, blueSummary.NumFuelPostMatch)
-	assert.Equal(t, 360, blueSummary.NumFuelGoal)
-	assert.Equal(t, 204, blueSummary.MatchPoints)
-	assert.Equal(t, 60, blueSummary.PostMatchPoints)
-	assert.Equal(t, 85, blueSummary.FoulPoints)
-	assert.Equal(t, 289, blueSummary.Score)
-	assert.Equal(t, false, blueSummary.PlayoffDq)
-	assert.Equal(t, true, blueSummary.EnergizedBonusRankingPoint)
-	assert.Equal(t, false, blueSummary.SuperchargedBonusRankingPoint)
-	assert.Equal(t, true, blueSummary.TraversalBonusRankingPoint)
-	assert.Equal(t, 2, blueSummary.BonusRankingPoints)
-	assert.Equal(t, 5, blueSummary.NumOpponentMajorFouls)
-
-	// Test that unsetting the team and rule ID don't invalidate the foul.
-	redScore.Fouls[0].TeamId = 0
-	redScore.Fouls[0].RuleId = 0
-	assert.Equal(t, 85, blueScore.Summarize(redScore).FoulPoints)
-
-	// Test that G206 does not add foul points.
-	redScore.Fouls = append(redScore.Fouls, Foul{FoulId: 8, RuleId: 1})
-	blueSummary = blueScore.Summarize(redScore)
-	assert.Equal(t, 85, blueSummary.FoulPoints)
-	assert.Equal(t, 5, blueSummary.NumOpponentMajorFouls)
-
-	// Test playoff disqualification.
-	redScore.PlayoffDq = true
-	redSummary = redScore.Summarize(blueScore)
-	assert.Equal(t, 0, redSummary.Score)
-	assert.Equal(t, true, redSummary.PlayoffDq)
-	assert.NotEqual(t, 0, blueScore.Summarize(blueScore).Score)
-	blueScore.PlayoffDq = true
-	blueSummary = blueScore.Summarize(redScore)
-	assert.Equal(t, 0, blueSummary.Score)
-	assert.Equal(t, true, blueSummary.PlayoffDq)
-}
-
-func TestScoreAutonomousTowerPoints(t *testing.T) {
-	testCases := []struct {
-		name                string
-		autoTowerStatuses   [3]TowerStatus
-		expectedTowerPoints int
-	}{
-		{"none", [3]TowerStatus{TowerNone, TowerNone, TowerNone}, 0},
-		{"level 1 counts", [3]TowerStatus{TowerLevel1, TowerNone, TowerNone}, 15},
-		{"level 2 and 3 satisfy level 1", [3]TowerStatus{TowerLevel2, TowerLevel3, TowerNone}, 30},
-		{"two eligible robots count", [3]TowerStatus{TowerLevel1, TowerLevel2, TowerNone}, 30},
-		{"three eligible robots capped at two", [3]TowerStatus{TowerLevel1, TowerLevel2, TowerLevel3}, 30},
-	}
-
-	for _, tc := range testCases {
-		t.Run(
-			tc.name,
-			func(t *testing.T) {
-				score := Score{AutoTowerStatuses: tc.autoTowerStatuses}
-				summary := score.Summarize(&Score{})
-				assert.Equal(t, tc.expectedTowerPoints, summary.AutoTowerPoints)
-				assert.Equal(t, tc.expectedTowerPoints, summary.MatchPoints)
-				assert.Equal(t, tc.expectedTowerPoints, summary.Score)
-			},
-		)
-	}
-}
-
-func TestScorePostMatchFuelSummary(t *testing.T) {
-	originalThreshold := EnergizedBonusThreshold
-	defer func() {
-		EnergizedBonusThreshold = originalThreshold
-	}()
-	EnergizedBonusThreshold = 100
-
+// OuroCup rules: fuel 1 point, parking 3 points per robot, Energize RP = 30 auto fuel, Supercharge RP = 75 total fuel,
+// Parking RP = all three robots parked.
+func TestScoreOuroCupPoints(t *testing.T) {
 	score := Score{
 		Hub: Hub{
-			WonAuto:     false,
-			ShiftCounts: [ShiftCount]int{20, 20, 20, 0, 20, 0, 5, 15},
+			WonAuto:     true,
+			ShiftCounts: [ShiftCount]int{10, 0, 5, 5, 5, 5, 0, 0},
 		},
-		EndgameTowerStatuses: [3]TowerStatus{TowerLevel2, TowerNone, TowerNone},
+		AutoTowerStatuses:    [3]TowerStatus{TowerLevel3, TowerLevel3, TowerNone}, // no auto tower points exist
+		EndgameTowerStatuses: [3]TowerStatus{TowerLevel1, TowerNone, TowerLevel2},
 	}
-
 	summary := score.Summarize(&Score{})
-	assert.Equal(t, 80, summary.TeleopFuelPoints)
-	assert.Equal(t, 100, summary.NumFuel)
-	assert.Equal(t, 15, summary.NumFuelPostMatch)
-	assert.Equal(t, 20, summary.TeleopTowerPoints)
-	assert.Equal(t, 120, summary.MatchPoints)
-	assert.Equal(t, 35, summary.PostMatchPoints)
-	assert.Equal(t, 120, summary.Score)
-	assert.True(t, summary.EnergizedBonusRankingPoint)
+	assert.Equal(t, 10, summary.AutoFuelPoints)
+	assert.Equal(t, 0, summary.AutoTowerPoints)
+	assert.Equal(t, 6, summary.TeleopTowerPoints) // two parked robots
+	assert.Equal(t, summary.AutoFuelPoints+summary.TeleopFuelPoints+6, summary.MatchPoints)
+	assert.Equal(t, SuperchargedBonusThreshold, summary.NumFuelGoal)
+	assert.False(t, summary.TraversalBonusRankingPoint)
 }
 
-func TestScoreEnergizedBonusRankingPoint(t *testing.T) {
-	originalThreshold := EnergizedBonusThreshold
-	originalSuperchargedThreshold := SuperchargedBonusThreshold
-	defer func() {
-		EnergizedBonusThreshold = originalThreshold
-		SuperchargedBonusThreshold = originalSuperchargedThreshold
-	}()
-	EnergizedBonusThreshold = 91
-	SuperchargedBonusThreshold = 351
-
-	redScore := TestScore1()
-	redSummary := redScore.Summarize(&Score{})
-	assert.Equal(t, false, redSummary.EnergizedBonusRankingPoint)
-	assert.Equal(t, 91, redSummary.NumFuelGoal)
-
-	redScore.Hub.ShiftCounts[ShiftEndgame] += 2
-	redSummary = redScore.Summarize(&Score{})
-	assert.Equal(t, false, redSummary.EnergizedBonusRankingPoint)
-	assert.Equal(t, 91, redSummary.NumFuelGoal)
-
-	// Meeting the threshold awards the ranking point and advances the displayed goal.
-	redScore.Hub.ShiftCounts[ShiftEndgame] += 1
-	redSummary = redScore.Summarize(&Score{})
-	assert.Equal(t, true, redSummary.EnergizedBonusRankingPoint)
-	assert.Equal(t, 351, redSummary.NumFuelGoal)
-
-	// Fuel scored while the Hub is inactive for that alliance does not count.
-	redScore = TestScore1()
-	redScore.Hub.ShiftCounts[Shift2] += 100
-	redSummary = redScore.Summarize(&Score{})
-	assert.Equal(t, false, redSummary.EnergizedBonusRankingPoint)
-	assert.Equal(t, 88, redSummary.NumFuel)
-}
-
-func TestScoreSuperchargedBonusRankingPoint(t *testing.T) {
-	originalEnergizedThreshold := EnergizedBonusThreshold
-	originalSuperchargedThreshold := SuperchargedBonusThreshold
-	defer func() {
-		EnergizedBonusThreshold = originalEnergizedThreshold
-		SuperchargedBonusThreshold = originalSuperchargedThreshold
-	}()
-	EnergizedBonusThreshold = 113
-	SuperchargedBonusThreshold = 361
-
-	blueScore := TestScore2()
-	blueScore.Hub.ShiftCounts[ShiftEndgame] += 245
-	blueSummary := blueScore.Summarize(&Score{})
-	assert.Equal(t, true, blueSummary.EnergizedBonusRankingPoint)
-	assert.Equal(t, false, blueSummary.SuperchargedBonusRankingPoint)
-	assert.Equal(t, 359, blueSummary.NumFuel)
-	assert.Equal(t, 361, blueSummary.NumFuelGoal)
-
-	blueScore.Hub.ShiftCounts[ShiftEndgame] += 2
-	blueSummary = blueScore.Summarize(&Score{})
-	assert.Equal(t, true, blueSummary.SuperchargedBonusRankingPoint)
-	assert.Equal(t, 361, blueSummary.NumFuel)
-	assert.Equal(t, 361, blueSummary.NumFuelGoal)
-
-	// Fuel scored in inactive shifts still does not count toward the threshold.
-	blueScore = TestScore2()
-	blueScore.Hub.ShiftCounts[Shift1] += 500
-	blueSummary = blueScore.Summarize(&Score{})
-	assert.Equal(t, false, blueSummary.SuperchargedBonusRankingPoint)
-	assert.Equal(t, 114, blueSummary.NumFuel)
-}
-
-func TestScoreTraversalBonusRankingPoint(t *testing.T) {
-	originalThreshold := TraversalBonusThreshold
-	defer func() {
-		TraversalBonusThreshold = originalThreshold
-	}()
-
-	testCases := []struct {
-		autoTowerStatuses    [3]TowerStatus
-		endgameTowerStatuses [3]TowerStatus
-		fouls                []Foul
-		threshold            int
-		expectedBonusAwarded bool
+func TestScoreEnergizeIsAutoFuelOnly(t *testing.T) {
+	original := EnergizedBonusThreshold
+	defer func() { EnergizedBonusThreshold = original }()
+	EnergizedBonusThreshold = 30
+	for _, tc := range []struct {
+		name     string
+		counts   [ShiftCount]int
+		expected bool
 	}{
-		// 0. No tower points.
-		{
-			autoTowerStatuses:    [3]TowerStatus{TowerNone, TowerNone, TowerNone},
-			endgameTowerStatuses: [3]TowerStatus{TowerNone, TowerNone, TowerNone},
-			fouls:                []Foul{},
-			threshold:            52,
-			expectedBonusAwarded: false,
-		},
-
-		// 1. Any tower level satisfies the Level 1 auto criterion.
-		{
-			autoTowerStatuses:    [3]TowerStatus{TowerLevel1, TowerLevel3, TowerLevel2},
-			endgameTowerStatuses: [3]TowerStatus{TowerNone, TowerNone, TowerNone},
-			fouls:                []Foul{},
-			threshold:            15,
-			expectedBonusAwarded: true,
-		},
-
-		// 2. Meeting the threshold with auto and teleop tower points.
-		{
-			autoTowerStatuses:    [3]TowerStatus{TowerLevel1, TowerNone, TowerNone},
-			endgameTowerStatuses: [3]TowerStatus{TowerLevel2, TowerLevel1, TowerNone},
-			fouls:                []Foul{},
-			threshold:            45,
-			expectedBonusAwarded: true,
-		},
-
-		// 3. The same tower statuses do not meet a higher threshold.
-		{
-			autoTowerStatuses:    [3]TowerStatus{TowerNone, TowerLevel3, TowerNone},
-			endgameTowerStatuses: [3]TowerStatus{TowerLevel2, TowerLevel1, TowerNone},
-			fouls:                []Foul{},
-			threshold:            46,
-			expectedBonusAwarded: false,
-		},
-
-		// 4. All Level 3 climbs easily clear a large threshold.
-		{
-			autoTowerStatuses:    [3]TowerStatus{TowerNone, TowerNone, TowerNone},
-			endgameTowerStatuses: [3]TowerStatus{TowerLevel3, TowerLevel3, TowerLevel3},
-			fouls:                []Foul{},
-			threshold:            90,
-			expectedBonusAwarded: true,
-		},
-
-		// 5. G206 makes the alliance ineligible for the traversal bonus.
-		{
-			autoTowerStatuses:    [3]TowerStatus{TowerNone, TowerNone, TowerLevel2},
-			endgameTowerStatuses: [3]TowerStatus{TowerLevel3, TowerLevel3, TowerLevel3},
-			fouls:                []Foul{{RuleId: 1}},
-			threshold:            52,
-			expectedBonusAwarded: false,
-		},
-
-		// 6. A threshold of zero disables the traversal bonus.
-		{
-			autoTowerStatuses:    [3]TowerStatus{TowerLevel3, TowerLevel3, TowerLevel3},
-			endgameTowerStatuses: [3]TowerStatus{TowerLevel3, TowerLevel3, TowerLevel3},
-			fouls:                []Foul{},
-			threshold:            0,
-			expectedBonusAwarded: false,
-		},
-	}
-
-	for i, tc := range testCases {
-		t.Run(
-			strconv.Itoa(i),
-			func(t *testing.T) {
-				TraversalBonusThreshold = tc.threshold
-				score := Score{
-					AutoTowerStatuses:    tc.autoTowerStatuses,
-					EndgameTowerStatuses: tc.endgameTowerStatuses,
-					Fouls:                tc.fouls,
-				}
-				summary := score.Summarize(&Score{})
-				assert.Equal(t, tc.expectedBonusAwarded, summary.TraversalBonusRankingPoint)
-			},
-		)
+		{"29 auto", [ShiftCount]int{29, 0, 40}, false},
+		{"30 auto", [ShiftCount]int{30}, true},
+		{"30 total but only 10 in auto", [ShiftCount]int{10, 0, 10, 10, 10}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			summary := (&Score{Hub: Hub{ShiftCounts: tc.counts}}).Summarize(&Score{})
+			assert.Equal(t, tc.expected, summary.EnergizedBonusRankingPoint)
+		})
 	}
 }
 
-func TestScoreFuelBonusRankingPointActiveShifts(t *testing.T) {
-	originalThreshold := EnergizedBonusThreshold
-	defer func() {
-		EnergizedBonusThreshold = originalThreshold
-	}()
-	EnergizedBonusThreshold = 149
+func TestScoreSuperchargeIsTotalFuel(t *testing.T) {
+	original := SuperchargedBonusThreshold
+	defer func() { SuperchargedBonusThreshold = original }()
+	SuperchargedBonusThreshold = 75
+	low := (&Score{Hub: Hub{WonAuto: false, ShiftCounts: [ShiftCount]int{0, 25, 24, 0, 25}}}).Summarize(&Score{})
+	assert.Equal(t, 74, low.NumFuel)
+	assert.False(t, low.SuperchargedBonusRankingPoint)
+	high := (&Score{Hub: Hub{WonAuto: false, ShiftCounts: [ShiftCount]int{0, 25, 25, 0, 25}}}).Summarize(&Score{})
+	assert.Equal(t, 75, high.NumFuel)
+	assert.True(t, high.SuperchargedBonusRankingPoint)
+	assert.False(t, high.EnergizedBonusRankingPoint)
+}
 
+func TestScoreParkingRankingPoint(t *testing.T) {
+	two := (&Score{EndgameTowerStatuses: [3]TowerStatus{TowerLevel1, TowerLevel1, TowerNone}}).Summarize(&Score{})
+	assert.False(t, two.TraversalBonusRankingPoint)
+	assert.Equal(t, 6, two.Score)
+	three := (&Score{EndgameTowerStatuses: [3]TowerStatus{TowerLevel1, TowerLevel1, TowerLevel1}}).Summarize(&Score{})
+	assert.True(t, three.TraversalBonusRankingPoint)
+	assert.Equal(t, 9, three.Score)
+	assert.Equal(t, 1, three.BonusRankingPoints)
+}
+
+func TestScoreWinIsThreeRankingPoints(t *testing.T) {
+	assert.Equal(t, 3, GetWinRankingPoints())
+}
+
+func TestScoreG206RemovesBonusRankingPoints(t *testing.T) {
 	score := Score{
-		Hub: Hub{
-			WonAuto:     false,
-			ShiftCounts: [ShiftCount]int{0, 0, 0, 71, 0, 79, 0},
-		},
+		Hub:                  Hub{ShiftCounts: [ShiftCount]int{30}},
+		EndgameTowerStatuses: [3]TowerStatus{TowerLevel1, TowerLevel1, TowerLevel1},
+		Fouls:                []Foul{{FoulId: 1, RuleId: 1}},
 	}
 	summary := score.Summarize(&Score{})
-	assert.Equal(t, false, summary.EnergizedBonusRankingPoint)
-	assert.Equal(t, 0, summary.NumFuel)
-
-	score.Hub.WonAuto = true
-	summary = score.Summarize(&Score{})
-	assert.Equal(t, true, summary.EnergizedBonusRankingPoint)
-	assert.Equal(t, 150, summary.NumFuel)
+	assert.Equal(t, 0, summary.BonusRankingPoints)
 }
 
-func TestScoreBonusRankingPointDisqualificationFromFouls(t *testing.T) {
-	originalEnergizedThreshold := EnergizedBonusThreshold
-	originalSuperchargedThreshold := SuperchargedBonusThreshold
-	originalTraversalThreshold := TraversalBonusThreshold
-	defer func() {
-		EnergizedBonusThreshold = originalEnergizedThreshold
-		SuperchargedBonusThreshold = originalSuperchargedThreshold
-		TraversalBonusThreshold = originalTraversalThreshold
-	}()
-	EnergizedBonusThreshold = 89
-	SuperchargedBonusThreshold = 299
-	TraversalBonusThreshold = 44
-
-	testCases := []struct {
-		score                    Score
-		expectedEnergizedBonus   bool
-		expectedSupercharged     bool
-		expectedTraversalBonus   bool
-		expectedBonusRankingPoin int
-	}{
-		// 0. All bonus ranking points are awarded.
-		{
-			score: Score{
-				Hub: Hub{
-					WonAuto:     false,
-					ShiftCounts: [ShiftCount]int{60, 60, 80, 0, 80, 0, 19},
-				},
-				AutoTowerStatuses:    [3]TowerStatus{TowerLevel1, TowerNone, TowerNone},
-				EndgameTowerStatuses: [3]TowerStatus{TowerLevel3, TowerLevel3, TowerNone},
-			},
-			expectedEnergizedBonus:   true,
-			expectedSupercharged:     true,
-			expectedTraversalBonus:   true,
-			expectedBonusRankingPoin: 3,
-		},
-
-		// 1. G206 removes all bonus ranking points.
-		{
-			score: Score{
-				Hub: Hub{
-					WonAuto:     false,
-					ShiftCounts: [ShiftCount]int{60, 60, 80, 0, 80, 0, 19},
-				},
-				AutoTowerStatuses:    [3]TowerStatus{TowerLevel1, TowerNone, TowerNone},
-				EndgameTowerStatuses: [3]TowerStatus{TowerLevel3, TowerLevel3, TowerNone},
-				Fouls:                []Foul{{RuleId: 1}},
-			},
-			expectedEnergizedBonus:   false,
-			expectedSupercharged:     false,
-			expectedTraversalBonus:   false,
-			expectedBonusRankingPoin: 0,
-		},
-	}
-
-	for i, tc := range testCases {
-		t.Run(
-			strconv.Itoa(i),
-			func(t *testing.T) {
-				summary := tc.score.Summarize(&Score{})
-				assert.Equal(t, tc.expectedEnergizedBonus, summary.EnergizedBonusRankingPoint)
-				assert.Equal(t, tc.expectedSupercharged, summary.SuperchargedBonusRankingPoint)
-				assert.Equal(t, tc.expectedTraversalBonus, summary.TraversalBonusRankingPoint)
-				assert.Equal(t, tc.expectedBonusRankingPoin, summary.BonusRankingPoints)
-			},
-		)
-	}
+func TestScorePlayoffDq(t *testing.T) {
+	score := Score{Hub: Hub{ShiftCounts: [ShiftCount]int{30}}, PlayoffDq: true}
+	assert.Equal(t, 0, score.Summarize(&Score{}).Score)
 }
 
 func TestScoreEquals(t *testing.T) {

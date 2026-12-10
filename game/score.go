@@ -16,7 +16,10 @@ type Score struct {
 // Game-specific settings that can be changed via the settings.
 var EnergizedBonusThreshold = 100
 var SuperchargedBonusThreshold = 360
-var TraversalBonusThreshold = 50
+var TraversalBonusThreshold = 50 // unused by the OuroCup rules except that non-zero means a win is worth 3 RP
+
+// Points for each robot parked completely inside its parking lines.
+const ParkingPointsPerRobot = 3
 
 // Represents the state of a robot on the Tower, at the end of auto or teleop.
 type TowerStatus int
@@ -38,38 +41,23 @@ func (score *Score) Summarize(opponentScore *Score) *ScoreSummary {
 		return summary
 	}
 
-	// Calculate autonomous period points.
+	// OuroCup rules (talos-shop patch): fuel is 1 point; there is no tower. The Tower statuses are reused as "parked"
+	// markers: a robot parked completely inside its lines (any status other than None) is worth 3 points, so the
+	// scorers press Level 1 for a parked robot. Auto tower points do not exist.
 	summary.AutoFuelPoints = score.Hub.GetShiftCount(ShiftAuto, true)
 	summary.NumFuel += summary.AutoFuelPoints
-	numAutoTowerRobots := 0
-	for _, status := range score.AutoTowerStatuses {
-		if status == TowerLevel1 || status == TowerLevel2 || status == TowerLevel3 {
-			summary.AutoTowerPoints += 15
-			numAutoTowerRobots++
-			if numAutoTowerRobots == 2 {
-				break
-			}
-		}
-	}
-
-	// Calculate teleoperated period points.
 	summary.TeleopFuelPoints = score.Hub.GetTeleopActiveFuelCount()
 	summary.NumFuelPostMatch = score.Hub.GetShiftCount(ShiftPostMatch, true)
 	summary.NumFuel += summary.TeleopFuelPoints
+	numParked := 0
 	for _, status := range score.EndgameTowerStatuses {
-		switch status {
-		case TowerLevel1:
-			summary.TeleopTowerPoints += 10
-		case TowerLevel2:
-			summary.TeleopTowerPoints += 20
-		case TowerLevel3:
-			summary.TeleopTowerPoints += 30
-		default:
+		if status != TowerNone {
+			numParked++
 		}
 	}
+	summary.TeleopTowerPoints = ParkingPointsPerRobot * numParked
 
-	summary.MatchPoints = summary.AutoFuelPoints + summary.AutoTowerPoints +
-		summary.TeleopFuelPoints + summary.TeleopTowerPoints
+	summary.MatchPoints = summary.AutoFuelPoints + summary.TeleopFuelPoints + summary.TeleopTowerPoints
 	summary.PostMatchPoints = summary.TeleopTowerPoints + summary.NumFuelPostMatch
 
 	// Calculate penalty points.
@@ -83,17 +71,15 @@ func (score *Score) Summarize(opponentScore *Score) *ScoreSummary {
 
 	summary.Score = summary.MatchPoints + summary.FoulPoints
 
-	// Fuel bonus ranking points.
-	summary.NumFuelGoal = EnergizedBonusThreshold
-	if summary.NumFuel >= EnergizedBonusThreshold {
-		summary.EnergizedBonusRankingPoint = true
-		summary.NumFuelGoal = SuperchargedBonusThreshold
-	}
+	// Energize RP: at least EnergizedBonusThreshold (30) valid fuel scored by the alliance in the autonomous period.
+	// Supercharge RP: at least SuperchargedBonusThreshold (75) valid fuel scored by the alliance in the whole match.
+	// The fuel progress bar on the displays shows the whole-match goal.
+	summary.NumFuelGoal = SuperchargedBonusThreshold
+	summary.EnergizedBonusRankingPoint = summary.AutoFuelPoints >= EnergizedBonusThreshold
 	summary.SuperchargedBonusRankingPoint = summary.NumFuel >= SuperchargedBonusThreshold
 
-	// Tower bonus ranking point. A threshold of zero disables the bonus.
-	summary.TraversalBonusRankingPoint = TraversalBonusThreshold != 0 &&
-		summary.AutoTowerPoints+summary.TeleopTowerPoints >= TraversalBonusThreshold
+	// Parking RP (the Traversal slot): all three robots parked.
+	summary.TraversalBonusRankingPoint = numParked >= 3
 
 	// Check for G206 violation.
 	for _, foul := range score.Fouls {

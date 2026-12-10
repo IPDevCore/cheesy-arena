@@ -142,7 +142,7 @@ func TestCommitMatch(t *testing.T) {
 	matchResult = model.NewMatchResult()
 	matchResult.MatchId = match.Id
 	matchResult.BlueScore = &game.Score{
-		AutoTowerStatuses: [3]game.TowerStatus{
+		EndgameTowerStatuses: [3]game.TowerStatus{
 			game.TowerLevel1,
 			game.TowerNone,
 			game.TowerNone,

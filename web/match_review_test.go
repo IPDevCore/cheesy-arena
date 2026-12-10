@@ -59,8 +59,8 @@ func TestMatchReviewEditExistingResult(t *testing.T) {
 	recorder := web.getHttpResponse("/match_review")
 	assert.Equal(t, 200, recorder.Code)
 	assert.Contains(t, recorder.Body.String(), ">QF4-3<")
-	assert.Regexp(t, `(?s)>\s*133\s*</td>`, recorder.Body.String()) // The red score
-	assert.Regexp(t, `(?s)>\s*289\s*</td>`, recorder.Body.String()) // The blue score
+	assert.Regexp(t, `(?s)>\s*94\s*</td>`, recorder.Body.String()) // The red score
+	assert.Regexp(t, `(?s)>\s*208\s*</td>`, recorder.Body.String()) // The blue score
 	assert.NotContains(t, recorder.Body.String(), "match-review-rps")
 
 	// Check response for non-existent match.
@@ -102,8 +102,8 @@ func TestMatchReviewEditExistingResult(t *testing.T) {
 	recorder = web.getHttpResponse("/match_review")
 	assert.Equal(t, 200, recorder.Code)
 	assert.Contains(t, recorder.Body.String(), ">QF4-3<")
-	assert.Regexp(t, `(?s)>\s*35\s*</td>`, recorder.Body.String()) // The red score
-	assert.Regexp(t, `(?s)>\s*15\s*</td>`, recorder.Body.String()) // The blue score
+	assert.Regexp(t, `(?s)>\s*11\s*</td>`, recorder.Body.String()) // The red score
+	assert.Regexp(t, `(?s)>\s*0\s*</td>`, recorder.Body.String()) // The blue score
 	assert.NotContains(t, recorder.Body.String(), "match-review-rps")
 }
 
@@ -123,8 +123,8 @@ func TestMatchReviewCreateNewResult(t *testing.T) {
 	recorder := web.getHttpResponse("/match_review")
 	assert.Equal(t, 200, recorder.Code)
 	assert.Contains(t, recorder.Body.String(), ">QF4-3<")
-	assert.NotRegexp(t, `(?s)>\s*35\s*<span class="match-review-rps`, recorder.Body.String()) // The red score
-	assert.NotRegexp(t, `(?s)>\s*15\s*<span class="match-review-rps`, recorder.Body.String()) // The blue score
+	assert.NotRegexp(t, `(?s)>\s*11\s*<span class="match-review-rps`, recorder.Body.String()) // The red score
+	assert.NotRegexp(t, `(?s)>\s*0\s*<span class="match-review-rps`, recorder.Body.String()) // The blue score
 
 	recorder = web.getHttpResponse(fmt.Sprintf("/match_review/%d/edit", match.Id))
 	assert.Equal(t, 200, recorder.Code)
@@ -144,8 +144,8 @@ func TestMatchReviewCreateNewResult(t *testing.T) {
 	recorder = web.getHttpResponse("/match_review")
 	assert.Equal(t, 200, recorder.Code)
 	assert.Contains(t, recorder.Body.String(), ">QF4-3<")
-	assert.Regexp(t, `(?s)>\s*35\s*</td>`, recorder.Body.String()) // The red score
-	assert.Regexp(t, `(?s)>\s*15\s*</td>`, recorder.Body.String()) // The blue score
+	assert.Regexp(t, `(?s)>\s*11\s*</td>`, recorder.Body.String()) // The red score
+	assert.Regexp(t, `(?s)>\s*0\s*</td>`, recorder.Body.String()) // The blue score
 	assert.NotContains(t, recorder.Body.String(), "match-review-rps")
 }
 
@@ -230,10 +230,10 @@ func TestMatchReviewSummary(t *testing.T) {
 
 	var response MatchReviewSummaryResponse
 	assert.Nil(t, json.Unmarshal(recorder.Body.Bytes(), &response))
-	assert.Equal(t, 35, response.RedSummary.Score)
-	assert.Equal(t, 30, response.RedSummary.MatchPoints)
+	assert.Equal(t, 11, response.RedSummary.Score)
+	assert.Equal(t, 6, response.RedSummary.MatchPoints)
 	assert.Equal(t, 5, response.RedSummary.FoulPoints)
-	assert.Equal(t, 15, response.BlueSummary.Score)
+	assert.Equal(t, 0, response.BlueSummary.Score)
 
 	matchResult, err := web.arena.Database.GetMatchResultForMatch(match.Id)
 	assert.Nil(t, err)
@@ -271,8 +271,8 @@ func TestMatchReviewSummaryCurrentMatch(t *testing.T) {
 
 	var response MatchReviewSummaryResponse
 	assert.Nil(t, json.Unmarshal(recorder.Body.Bytes(), &response))
-	assert.Equal(t, 30, response.RedSummary.Score)
-	assert.Equal(t, 15, response.BlueSummary.Score)
+	assert.Equal(t, 6, response.RedSummary.Score)
+	assert.Equal(t, 0, response.BlueSummary.Score)
 
 	assert.Equal(t, [3]game.TowerStatus{}, web.arena.RedRealtimeScore.CurrentScore.EndgameTowerStatuses)
 	assert.Equal(t, [3]game.TowerStatus{}, web.arena.BlueRealtimeScore.CurrentScore.AutoTowerStatuses)
